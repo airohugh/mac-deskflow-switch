@@ -83,7 +83,7 @@ TAP_OK
 
    脚本假定：两台的 Synergy 与 Deskflow 都装在 `/Applications/`，Synergy 3 的 LaunchAgent 是 `~/Library/LaunchAgents/com.symless.synergy3.plist`。切换前它先检查 ssh 免密、两台的 app 与对应 plist 都在，缺一样就什么都不改直接退出。
 
-   副作用：切到 Deskflow 会对两台的 Synergy LaunchAgent 执行 `launchctl disable`（重启后也保持停用）并 `pkill` 结束 Synergy 进程；回滚时对 Deskflow 做同样的事，再 `launchctl enable` Synergy。想手动恢复 Synergy：`launchctl enable gui/$(id -u)/com.symless.synergy3`，再 `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.symless.synergy3.plist`。
+   副作用：切到 Deskflow 会对两台的 Synergy LaunchAgent 执行 `launchctl disable`（重启后也保持停用）并 `pkill` 结束 Synergy 进程；回滚时对 Deskflow 做同样的事，再 `launchctl enable` Synergy。想手动恢复 Synergy：`launchctl enable gui/$(id -u)/com.symless.synergy3`，再 `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.symless.synergy3.plist`。Deskflow（默认标签 `local.deskflow`）和 `SYNERGY_EXTRA_JOB` 同理，把标签和 plist 文件名换掉即可。切换前的检查通过之后，后面每一步不再逐个核对，成功提示不代表进程一定起来了，用「看状态」确认。
 7. 诊断：`swiftc tools/tap.swift -o tap && ./tap 10`，10 秒内按几下 Shift，看 `kc=` 是不是 0。没输出或打印 `TAP_FAIL` 时，给运行它的终端开「输入监控」权限。它运行期间能看到你敲的每个键，别在这时输入密码；用完可以把终端的「输入监控」权限收回。
 
 ## 已知限制

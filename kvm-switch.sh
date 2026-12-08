@@ -25,8 +25,8 @@ done
 
 remote() { ssh -o ConnectTimeout=5 -o BatchMode=yes -- "$REMOTE" "$1"; }
 
-# Check everything a switch needs before touching anything, so a failure cannot leave the client
-# without keyboard/mouse halfway through.
+# Check everything a switch needs before touching anything: if a check fails, nothing is changed.
+# Once the checks pass, later steps are not verified one by one (see Known limitations in README).
 preflight() {
   local need=$1 ok=1
   remote true || { print -u2 "cannot ssh to $REMOTE non-interactively (set up key login first)"; return 1; }
@@ -37,7 +37,8 @@ preflight() {
     check="$check; test -f ~/Library/LaunchAgents/$SYN.plist || echo 'missing ~/Library/LaunchAgents/$SYN.plist'"
   fi
   local here there
-  here=$(eval "$check"); there=$(remote "$check")
+  here=$(eval "$check")
+  there=$(remote "$check") || { print -u2 "check on $REMOTE failed; nothing was changed."; return 1; }
   [[ -n $here ]] && { print -u2 "local: $here"; ok=0; }
   [[ -n $there ]] && { print -u2 "$REMOTE: $there"; ok=0; }
   (( ok )) || print -u2 "nothing was changed."
