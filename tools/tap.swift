@@ -1,6 +1,7 @@
 // Listen-only keyboard event tap: prints keyCode and flags of every keyDown / keyUp / flagsChanged event
 // for N seconds (default 5). Use it on the client Mac to see what the KVM software actually injects.
-//   swiftc tap.swift -o tap && ./tap 10
+//   swiftc tools/tap.swift -o tap && ./tap 10
+// It sees every key you type while it runs: do not type anything sensitive meanwhile.
 // The terminal running it needs Input Monitoring permission (System Settings > Privacy & Security).
 // type: 10 = keyDown, 11 = keyUp, 12 = flagsChanged. A modifier event with kc=0 means the key code is missing.
 import Cocoa
@@ -18,5 +19,6 @@ guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEve
 let src = CFMachPortCreateRunLoopSource(nil, tap, 0)
 CFRunLoopAddSource(CFRunLoopGetCurrent(), src, .commonModes); CGEvent.tapEnable(tap: tap, enable: true)
 print("TAP_OK"); fflush(stdout)
-DispatchQueue.main.asyncAfter(deadline: .now() + Double(CommandLine.arguments.count>1 ? CommandLine.arguments[1] : "5")!) { exit(0) }
+let seconds: Double = CommandLine.arguments.count > 1 ? (Double(CommandLine.arguments[1]) ?? 5) : 5
+DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { exit(0) }
 CFRunLoopRun()

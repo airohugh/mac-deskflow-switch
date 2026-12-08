@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Switch keyboard/mouse sharing between two Macs from Synergy 3 to Deskflow (and back).
 # Run it on the client Mac; the server Mac is reached over SSH. With no argument it only prints status.
+#   kvm-switch.sh status     same as no argument
 #   kvm-switch.sh deskflow   stop Synergy on both Macs (disable + bootout its LaunchAgent), start Deskflow
 #   kvm-switch.sh synergy    quit Deskflow and bring Synergy back (rollback)
 # While switching, the client Mac has no shared keyboard/mouse: answer its permission prompts via
@@ -18,8 +19,30 @@ REMOTE=${KVM_REMOTE:?set KVM_REMOTE to the SSH alias of the other Mac}
 SYN=com.symless.synergy3
 DF=${DESKFLOW_JOB:-local.deskflow}
 EXTRA=${SYNERGY_EXTRA_JOB:-}
+for v in "$DF" "$EXTRA"; do
+  [[ -z $v || $v =~ '^[A-Za-z0-9._-]+$' ]] || { print -u2 "invalid launchd label: $v"; exit 2; }
+done
 
-remote() { ssh -o ConnectTimeout=5 "$REMOTE" "$1"; }
+remote() { ssh -o ConnectTimeout=5 -o BatchMode=yes -- "$REMOTE" "$1"; }
+
+# Check everything a switch needs before touching anything, so a failure cannot leave the client
+# without keyboard/mouse halfway through.
+preflight() {
+  local need=$1 ok=1
+  remote true || { print -u2 "cannot ssh to $REMOTE non-interactively (set up key login first)"; return 1; }
+  local check="test -d /Applications/$need.app || echo 'missing /Applications/$need.app'"
+  if [[ $need == Deskflow ]]; then
+    check="$check; test -f ~/Library/LaunchAgents/$DF.plist || echo 'missing ~/Library/LaunchAgents/$DF.plist'"
+  else
+    check="$check; test -f ~/Library/LaunchAgents/$SYN.plist || echo 'missing ~/Library/LaunchAgents/$SYN.plist'"
+  fi
+  local here there
+  here=$(eval "$check"); there=$(remote "$check")
+  [[ -n $here ]] && { print -u2 "local: $here"; ok=0; }
+  [[ -n $there ]] && { print -u2 "$REMOTE: $there"; ok=0; }
+  (( ok )) || print -u2 "nothing was changed."
+  (( ok ))
+}
 
 status() {
   print "== local";  pgrep -lx synergy-core; pgrep -lf 'Deskflow.app/Contents/MacOS'; launchctl print-disabled gui/$(id -u) | grep -E "$SYN|$DF"
@@ -32,6 +55,7 @@ enable_df='launchctl enable gui/$(id -u)/'$DF'; launchctl bootstrap gui/$(id -u)
 
 case $MODE in
   deskflow)
+    preflight Deskflow || exit 1
     [[ -n $EXTRA ]] && { launchctl disable gui/$(id -u)/$EXTRA; launchctl bootout gui/$(id -u)/$EXTRA 2>/dev/null; }
     print "local:";   eval "$stop_synergy"
     print "$REMOTE:"; remote "$stop_synergy"
@@ -40,10 +64,12 @@ case $MODE in
     print "Deskflow opened on both Macs. First run: grant Accessibility on both (the server also needs Input Monitoring), and confirm the server's certificate fingerprint on the client."
     ;;
   synergy)
+    preflight Synergy || exit 1
     print "$REMOTE:"; remote "$start_synergy"
     print "local:";   eval "$start_synergy"
     [[ -n $EXTRA ]] && { launchctl enable gui/$(id -u)/$EXTRA; launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/$EXTRA.plist 2>/dev/null; }
     print "Back on Synergy."
     ;;
-  *) status ;;
+  status) status ;;
+  *) print -u2 "usage: kvm-switch.sh [status|deskflow|synergy]"; exit 2 ;;
 esac
